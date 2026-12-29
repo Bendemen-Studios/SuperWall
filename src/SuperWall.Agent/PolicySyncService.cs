@@ -12,7 +12,7 @@ public sealed class PolicySyncService : BackgroundService
     private readonly string _stateDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SuperWall");
     private const string EnrollmentFileName = "enrollment.key";
     private const string DashboardFileName = "dashboard.url";
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(35) };
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private SuperWallPolicy _policy = new();
     private string _deviceId = "";
     private string _dashboard = "";
@@ -26,7 +26,6 @@ public sealed class PolicySyncService : BackgroundService
     private AutoUpdater? _updater;
     private long _lastAppliedPolicyVersion = -1;
     private DateTimeOffset _nextInventory = DateTimeOffset.MinValue;
-    private DateTimeOffset _nextHvmcRepair = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -212,21 +211,6 @@ public sealed class PolicySyncService : BackgroundService
             _policy = envelope.Policy;
             SavePolicy();
             ApplyPolicy();
-
-            // Only a successful authenticated sync from the HVMC SuperWall dashboard
-            // can trigger the narrow, user-context repair. No server-supplied command,
-            // executable path, script, or arguments are ever accepted.
-            if (!_revoked && baseUri.Host.Equals("superwall.hvmc.nl", StringComparison.OrdinalIgnoreCase) &&
-                baseUri.IsDefaultPort && DateTimeOffset.UtcNow >= _nextHvmcRepair)
-            {
-                _nextHvmcRepair = DateTimeOffset.UtcNow.AddMinutes(1);
-                try
-                {
-                    if (HvmcUpdaterRepair.TryStartForTargetUser())
-                        _nextHvmcRepair = DateTimeOffset.UtcNow.AddMinutes(15);
-                }
-                catch (Exception ex) { AgentLogger.Error("HVMC updater repair launch deferred.", ex); }
-            }
 
             var inventoryDue = DateTimeOffset.UtcNow >= _nextInventory;
             foreach (var command in envelope.Commands)

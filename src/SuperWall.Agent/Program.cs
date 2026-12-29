@@ -11,18 +11,6 @@ public static class Program
     {
         var command = args.FirstOrDefault()?.Trim().ToLowerInvariant();
 
-        if (command == "--hvmc-repair")
-        {
-            Environment.ExitCode = await HvmcUpdaterRepair.RunAsync();
-            return;
-        }
-
-        if (command == "--self-test-hvmc-repair")
-        {
-            Environment.ExitCode = HvmcUpdaterRepair.SelfTest();
-            return;
-        }
-
         if (command is "-uninstall" or "--uninstall")
         {
             if (!SuperWallUninstaller.IsAdministrator())
